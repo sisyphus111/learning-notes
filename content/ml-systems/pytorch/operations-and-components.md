@@ -370,6 +370,22 @@ reference = torch.nn.functional.rms_norm(x, (3,), weight, eps=1e-6)
 
 对照官方结果时显式指定相同的 eps，不能把不同默认 eps 的结果直接比较。本实现的低精度中间计算与转换顺序是明确的教学选择，不保证与所有后端逐位一致。
 
+### 用 `torch.rsqrt` 计算缩放因子
+
+`torch.rsqrt(x)` 逐元素计算 `1 / sqrt(x)`。返回张量与输入的 shape 相同。[PyTorch 的 rsqrt 文档](https://docs.pytorch.org/docs/2.12/generated/torch.rsqrt.html)
+
+```python
+import torch
+
+x = torch.tensor([1.0, 4.0, 16.0])
+scale = torch.rsqrt(x)
+print(scale)  # tensor([1.0000, 0.5000, 0.2500])
+```
+
+对浮点输入，`0.0` 得到 `inf`，负值会得到 `nan`。RMSNorm 在平方均值上加一个正的 `eps`，让全零行也有有限的缩放因子。
+
+上面的 `torch.rsqrt(mean_square + eps)` 为每个 token 算出一个缩放因子。例如，向量 `[3, 4]` 的平方均值是 `12.5`。忽略 eps 时，缩放因子约为 `0.2828`。两个特征都乘以这个数，再各自乘上对应的 weight。
+
 ### 层对象：只有逐特征 weight
 
 ```python
